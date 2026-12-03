@@ -1,9 +1,9 @@
 from psycopg.types.json import Jsonb
 from psycopg.rows import dict_row
-
+from pgvector import Vector
+from pgvector.psycopg import register_vector
 from .connection import connect_to_database
 from src.ingestion.schemas import Product
-
 
 def save_product(
     product: Product,
@@ -53,7 +53,6 @@ def save_product(
 
             return cursor.fetchone()[0]
 
-
 def get_product(product_id: int) -> dict | None:
 
     with connect_to_database() as connection:
@@ -67,7 +66,6 @@ def get_product(product_id: int) -> dict | None:
 
             return cursor.fetchone()
 
-
 def get_all_products() -> list[dict]:
 
     with connect_to_database() as connection:
@@ -80,7 +78,6 @@ def get_all_products() -> list[dict]:
             """)
 
             return cursor.fetchall()
-
 
 def product_exists(source_path: str) -> bool:
 
@@ -96,3 +93,13 @@ def product_exists(source_path: str) -> bool:
             """, (source_path,))
 
             return cursor.fetchone()[0]
+
+def save_embeddings(product_id: int, embedding: list[float]):
+    with connect_to_database() as connection:
+        register_vector(connection)
+        connection.execute("""
+            UPDATE public.products
+            SET embedding = %s
+            WHERE id = %s;
+        """
+        , (Vector(embedding), product_id))
