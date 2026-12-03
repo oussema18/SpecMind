@@ -4,7 +4,7 @@ from pgvector import Vector
 from pgvector.psycopg import register_vector
 from .connection import connect_to_database
 from src.ingestion.schemas import Product
-
+from psycopg.rows import dict_row
 def save_product(
     product: Product,
     source_file: str,
@@ -103,3 +103,29 @@ def save_embeddings(product_id: int, embedding: list[float]):
             WHERE id = %s;
         """
         , (Vector(embedding), product_id))
+        
+
+def search_similar_products(
+    query_embedding: list[float],
+    top_k: int = 5
+) -> list[dict]:
+    with connect_to_database() as connection:
+        register_vector(connection)
+
+        with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""
+                SELECT 
+                    id,
+                    name,
+                    category,
+                    description,
+                    specifications,
+                    rag_text,
+                    source_file,
+                    1 - (embedding <=> %s) AS similarity
+                FROM public.products
+                ORDER BY embedding <=> %s
+                LIMIT %s;
+            """, (Vector(query_embedding), Vector(query_embedding), top_k))
+            return cursor.fetchall()
+

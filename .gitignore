@@ -2,3 +2,5 @@ data
 .venv
 .env
 .vscode/settings.json
+src\database\__pycache__
+src\retrieval\__pycache__
